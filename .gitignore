@@ -1,0 +1,89 @@
+# ===========================
+# Dependencies
+# ===========================
+node_modules/
+.pnpm-store/
+
+# ===========================
+# Build outputs
+# ===========================
+dist/
+tmp/
+out-tsc/
+*.tsbuildinfo
+.expo/
+.expo-shared/
+
+# ===========================
+# Environment variables
+# ===========================
+.env
+.env.local
+.env.*.local
+
+# ===========================
+# Database
+# ===========================
+*.sqlite
+*.sqlite3
+
+# ===========================
+# Logs
+# ===========================
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# ===========================
+# IDEs and editors
+# ===========================
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# ===========================
+# System files
+# ===========================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===========================
+# Testing & coverage
+# ===========================
+coverage/
+.nyc_output/
+
+# ===========================
+# Misc
+# ===========================
+.sass-cache/
+connect.lock
+libpeerconnection.log
+testem.log
+typings/
+.cursor/
+
+# ===========================
+# Replit (not needed locally)
+# ===========================
+.cache/
+.local/
+.replit
+replit.nix
+
+# ===========================
+# pnpm lock (keep pnpm-lock.yaml, ignore npm/yarn locks)
+# ===========================
+package-lock.json
+yarn.lock

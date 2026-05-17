@@ -1,0 +1,1242 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.2.0
+  description: DevMarket API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: users
+    description: User profiles and auth
+  - name: products
+    description: Product listings
+  - name: sellers
+    description: Seller profiles
+  - name: orders
+    description: Orders, escrow and delivery
+  - name: reviews
+    description: Product reviews
+  - name: categories
+    description: Product categories
+  - name: credits
+    description: Credit system
+  - name: stats
+    description: Analytics and stats
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /users/me:
+    get:
+      operationId: getMyProfile
+      tags: [users]
+      summary: Get current user's profile (JIT creates if missing)
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+    patch:
+      operationId: updateMyProfile
+      tags: [users]
+      summary: Update current user's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+
+  /users/me/role:
+    post:
+      operationId: setUserRole
+      tags: [users]
+      summary: Set the user's primary role (buyer or seller)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRoleInput"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+
+  /users/me/seller-setup:
+    post:
+      operationId: setupSellerProfile
+      tags: [users]
+      summary: Create a seller sub-profile (any user can become a seller)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SellerSetupInput"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+
+  /users/me/verify:
+    post:
+      operationId: requestVerification
+      tags: [users]
+      summary: Request account verification
+      responses:
+        "200":
+          description: Verification requested
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+
+  /users/me/payment-method:
+    post:
+      operationId: attachPaymentMethod
+      tags: [users]
+      summary: Attach a payment method via Stripe SetupIntent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentMethodInput"
+      responses:
+        "200":
+          description: Payment method attached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+
+  /users/me/setup-intent:
+    post:
+      operationId: createSetupIntent
+      tags: [users]
+      summary: Create a Stripe SetupIntent for saving a card
+      responses:
+        "200":
+          description: SetupIntent client secret
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupIntentResult"
+        "401":
+          description: Unauthorized
+
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all products
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, popular, price_asc, price_desc]
+        - name: sellerId
+          in: query
+          schema:
+            type: integer
+        - name: productType
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create a product listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a product by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /products/trending:
+    get:
+      operationId: getTrendingProducts
+      tags: [products]
+      summary: Get trending products
+      responses:
+        "200":
+          description: Trending products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
+  /products/featured:
+    get:
+      operationId: getFeaturedProducts
+      tags: [products]
+      summary: Get featured products
+      responses:
+        "200":
+          description: Featured products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
+  /sellers:
+    get:
+      operationId: listSellers
+      tags: [sellers]
+      summary: List all sellers
+      responses:
+        "200":
+          description: List of sellers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Seller"
+    post:
+      operationId: createSeller
+      tags: [sellers]
+      summary: Create a seller profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SellerInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Seller"
+
+  /sellers/{id}:
+    get:
+      operationId: getSeller
+      tags: [sellers]
+      summary: Get a seller by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Seller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Seller"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateSeller
+      tags: [sellers]
+      summary: Update a seller profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SellerUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Seller"
+
+  /sellers/top:
+    get:
+      operationId: getTopSellers
+      tags: [sellers]
+      summary: Get top sellers by revenue
+      responses:
+        "200":
+          description: Top sellers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Seller"
+
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List all orders
+      parameters:
+        - name: sellerId
+          in: query
+          schema:
+            type: integer
+        - name: buyerName
+          in: query
+          schema:
+            type: string
+        - name: buyerClerkId
+          in: query
+          schema:
+            type: string
+        - name: escrowStatus
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create an order (credits held in escrow until delivery confirmed)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get an order by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateOrder
+      tags: [orders]
+      summary: Update order status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}/deliver:
+    post:
+      operationId: deliverOrder
+      tags: [orders]
+      summary: Seller delivers the product (provides download URL)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryInput"
+      responses:
+        "200":
+          description: Delivery recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden — not the seller of this order
+
+  /orders/{id}/confirm:
+    post:
+      operationId: confirmDelivery
+      tags: [orders]
+      summary: Buyer confirms receipt and releases escrow to seller
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Escrow released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden — not the buyer of this order
+
+  /orders/{id}/dispute:
+    post:
+      operationId: disputeOrder
+      tags: [orders]
+      summary: Buyer raises a dispute for an order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisputeInput"
+      responses:
+        "200":
+          description: Dispute raised
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: Unauthorized
+
+  /orders/{id}/download:
+    get:
+      operationId: getDownloadUrl
+      tags: [orders]
+      summary: Get secure download URL for a delivered order (buyer only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Download information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DownloadInfo"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden — not the buyer or not yet delivered
+
+  /reviews:
+    get:
+      operationId: listReviews
+      tags: [reviews]
+      summary: List reviews
+      parameters:
+        - name: productId
+          in: query
+          schema:
+            type: integer
+        - name: sellerId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Review"
+    post:
+      operationId: createReview
+      tags: [reviews]
+      summary: Create a review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List all categories with product counts
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  /credits/balance:
+    get:
+      operationId: getCreditBalance
+      tags: [credits]
+      summary: Get credit balance for a user/session
+      parameters:
+        - name: buyerName
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Credit balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditBalance"
+
+  /credits/purchase:
+    post:
+      operationId: purchaseCredits
+      tags: [credits]
+      summary: Purchase a credit bundle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditPurchase"
+      responses:
+        "201":
+          description: Credits purchased
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditBalance"
+
+  /stats/marketplace:
+    get:
+      operationId: getMarketplaceStats
+      tags: [stats]
+      summary: Get overall marketplace stats
+      responses:
+        "200":
+          description: Marketplace stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceStats"
+
+  /stats/seller/{sellerId}:
+    get:
+      operationId: getSellerStats
+      tags: [stats]
+      summary: Get stats for a specific seller
+      parameters:
+        - name: sellerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Seller stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellerStats"
+
+  /stats/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [stats]
+      summary: Get recent marketplace activity feed
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    Product:
+      type: object
+      required: [id, title, description, price, category, sellerId, sellerName, downloads, rating, reviewCount, tags, createdAt, productType, isGeneratingRevenue]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        category:
+          type: string
+        sellerId:
+          type: integer
+        sellerName:
+          type: string
+        downloads:
+          type: integer
+        rating:
+          type: number
+        reviewCount:
+          type: integer
+        tags:
+          type: array
+          items:
+            type: string
+        previewImageUrl:
+          type: ["string", "null"]
+        images:
+          type: array
+          items:
+            type: string
+        demoUrl:
+          type: ["string", "null"]
+        productType:
+          type: string
+          enum: [template, boilerplate, ui-kit, script, api, saas, tool, other]
+        isGeneratingRevenue:
+          type: boolean
+        monthlyRevenue:
+          type: ["number", "null"]
+        lastUpdatedAt:
+          type: ["string", "null"]
+        featured:
+          type: boolean
+        createdAt:
+          type: string
+
+    ProductInput:
+      type: object
+      required: [title, description, price, category, sellerId, tags, productType]
+      properties:
+        title:
+          type: string
+          minLength: 3
+        description:
+          type: string
+          minLength: 20
+        price:
+          type: number
+          minimum: 1
+          maximum: 10000
+        category:
+          type: string
+        sellerId:
+          type: integer
+        tags:
+          type: array
+          items:
+            type: string
+        previewImageUrl:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        demoUrl:
+          type: string
+        productType:
+          type: string
+          enum: [template, boilerplate, ui-kit, script, api, saas, tool, other]
+        isGeneratingRevenue:
+          type: boolean
+        monthlyRevenue:
+          type: number
+        featured:
+          type: boolean
+
+    ProductUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        category:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        previewImageUrl:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        demoUrl:
+          type: string
+        productType:
+          type: string
+          enum: [template, boilerplate, ui-kit, script, api, saas, tool, other]
+        isGeneratingRevenue:
+          type: boolean
+        monthlyRevenue:
+          type: number
+        lastUpdatedAt:
+          type: string
+        featured:
+          type: boolean
+
+    Seller:
+      type: object
+      required: [id, name, bio, avatarUrl, totalRevenue, totalSales, joinedAt, productCount, rating]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        bio:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        totalRevenue:
+          type: number
+        totalSales:
+          type: integer
+        joinedAt:
+          type: string
+        productCount:
+          type: integer
+        rating:
+          type: number
+        isPro:
+          type: boolean
+        isVerified:
+          type: boolean
+        website:
+          type: ["string", "null"]
+        twitterHandle:
+          type: ["string", "null"]
+        githubHandle:
+          type: ["string", "null"]
+
+    SellerInput:
+      type: object
+      required: [name, bio]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        bio:
+          type: string
+        avatarUrl:
+          type: string
+        isPro:
+          type: boolean
+
+    SellerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        bio:
+          type: string
+        avatarUrl:
+          type: string
+        isPro:
+          type: boolean
+
+    Order:
+      type: object
+      required: [id, productId, productTitle, sellerId, sellerName, buyerName, amount, creditsUsed, status, escrowStatus, createdAt]
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productTitle:
+          type: string
+        sellerId:
+          type: integer
+        sellerName:
+          type: string
+        buyerName:
+          type: string
+        buyerClerkId:
+          type: ["string", "null"]
+        amount:
+          type: number
+        creditsUsed:
+          type: integer
+        status:
+          type: string
+          enum: [pending, completed, refunded]
+        escrowStatus:
+          type: string
+          enum: [held, delivered, released, disputed, refunded]
+        deliveredAt:
+          type: ["string", "null"]
+        confirmedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    OrderInput:
+      type: object
+      required: [productId, buyerName, creditsUsed]
+      properties:
+        productId:
+          type: integer
+        buyerName:
+          type: string
+        buyerClerkId:
+          type: string
+        creditsUsed:
+          type: integer
+
+    OrderUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, completed, refunded]
+
+    DeliveryInput:
+      type: object
+      required: [downloadUrl]
+      properties:
+        downloadUrl:
+          type: string
+          description: Secure URL to the source code / deliverable (GitHub repo, ZIP, etc.)
+        notes:
+          type: string
+
+    DisputeInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+
+    DownloadInfo:
+      type: object
+      required: [orderId, downloadUrl, productTitle]
+      properties:
+        orderId:
+          type: integer
+        downloadUrl:
+          type: string
+        productTitle:
+          type: string
+        deliveredAt:
+          type: string
+
+    Review:
+      type: object
+      required: [id, productId, sellerId, reviewerName, rating, comment, createdAt]
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        sellerId:
+          type: integer
+        reviewerName:
+          type: string
+        rating:
+          type: integer
+        comment:
+          type: string
+        createdAt:
+          type: string
+
+    ReviewInput:
+      type: object
+      required: [productId, sellerId, reviewerName, rating, comment]
+      properties:
+        productId:
+          type: integer
+        sellerId:
+          type: integer
+        reviewerName:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+
+    Category:
+      type: object
+      required: [id, name, slug, productCount, iconName]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        productCount:
+          type: integer
+        iconName:
+          type: string
+
+    CreditBalance:
+      type: object
+      required: [buyerName, balance, totalPurchased, totalSpent]
+      properties:
+        buyerName:
+          type: string
+        balance:
+          type: integer
+        totalPurchased:
+          type: integer
+        totalSpent:
+          type: integer
+
+    CreditPurchase:
+      type: object
+      required: [buyerName, bundle]
+      properties:
+        buyerName:
+          type: string
+        bundle:
+          type: string
+          enum: [starter, pro, elite]
+
+    MarketplaceStats:
+      type: object
+      required: [totalProducts, totalSellers, totalOrders, totalRevenue, totalBuyers, avgProductPrice]
+      properties:
+        totalProducts:
+          type: integer
+        totalSellers:
+          type: integer
+        totalOrders:
+          type: integer
+        totalRevenue:
+          type: number
+        totalBuyers:
+          type: integer
+        avgProductPrice:
+          type: number
+
+    SellerStats:
+      type: object
+      required: [totalRevenue, totalSales, avgRating, productCount, recentSales]
+      properties:
+        totalRevenue:
+          type: number
+        totalSales:
+          type: integer
+        avgRating:
+          type: number
+        productCount:
+          type: integer
+        recentSales:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              revenue:
+                type: number
+              count:
+                type: integer
+
+    ActivityItem:
+      type: object
+      required: [id, type, message, timestamp]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+
+    UserProfile:
+      type: object
+      required: [id, clerkUserId, theme, hasPaymentMethod, isVerified, verificationStatus, createdAt]
+      properties:
+        id:
+          type: integer
+        clerkUserId:
+          type: string
+        email:
+          type: ["string", "null"]
+        displayName:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        bio:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        twitterHandle:
+          type: ["string", "null"]
+        githubHandle:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+        sellerId:
+          type: ["string", "null"]
+        theme:
+          type: string
+          enum: [light, dark, system]
+        stripeCustomerId:
+          type: ["string", "null"]
+        hasPaymentMethod:
+          type: boolean
+        isVerified:
+          type: boolean
+        verificationStatus:
+          type: string
+          enum: [unverified, pending, verified, rejected]
+        createdAt:
+          type: string
+
+    UserProfileUpdate:
+      type: object
+      properties:
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        bio:
+          type: string
+        website:
+          type: string
+        twitterHandle:
+          type: string
+        githubHandle:
+          type: string
+        theme:
+          type: string
+          enum: [light, dark, system]
+
+    UserRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [buyer, seller]
+        sellerName:
+          type: string
+        sellerBio:
+          type: string
+
+    SellerSetupInput:
+      type: object
+      required: [sellerName]
+      properties:
+        sellerName:
+          type: string
+          minLength: 2
+        sellerBio:
+          type: string
+
+    PaymentMethodInput:
+      type: object
+      required: [paymentMethodId]
+      properties:
+        paymentMethodId:
+          type: string
+
+    SetupIntentResult:
+      type: object
+      required: [clientSecret]
+      properties:
+        clientSecret:
+          type: string
+          nullable: true
